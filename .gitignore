@@ -1,0 +1,7 @@
+build/
+*.apk
+*.idsig
+*.keystore
+*.jks
+.DS_Store
+Thumbs.db

@@ -1,0 +1,2042 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AndroVault</title>
+  <style>
+    :root {
+      --safe-top: 24px;
+      --bg: #07080A;
+      --surface: #101317;
+      --surface-2: #161A20;
+      --hud: rgba(14, 17, 22, 0.80);
+      --hud-border: rgba(255, 255, 255, 0.10);
+      --ink: #F5F7FA;
+      --ink-sec: #A1AAB5;
+      --ink-dim: #66707C;
+      --accent: #22C55E;
+      --accent-hi: #4ADE80;
+      --accent-ink: #03190B;
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.18);
+      --danger: #EF4444;
+      --sky: #38BDF8;
+      --ambient-a: rgba(34, 197, 94, 0.15);
+      --ambient-b: rgba(14, 165, 233, 0.10);
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-bounce: cubic-bezier(0.34, 1.38, 0.64, 1);
+      --font: "Inter", "Roboto", system-ui, -apple-system, sans-serif;
+      --mono: "JetBrains Mono", "Roboto Mono", ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient dominant color wash behind entire canvas */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(920px 460px at 68% 10%, var(--ambient-a), transparent 68%),
+        radial-gradient(640px 380px at 18% 24%, var(--ambient-b), transparent 66%),
+        #07080A;
+      transition: background 600ms var(--ease-spring);
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: calc(var(--safe-top) + 6px) 22px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    /* === FLOATING DYNAMIC ISLAND HUD BAR === */
+    .hud-wrap {
+      position: sticky;
+      top: calc(var(--safe-top) + 10px);
+      z-index: 40;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .nav-pill {
+      position: relative;
+      justify-self: start;
+      height: 44px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--hud);
+      border: 1px solid var(--hud-border);
+      backdrop-filter: blur(18px);
+      display: inline-flex;
+      align-items: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .nav-glider {
+      position: absolute;
+      top: 4px;
+      left: 0;
+      height: 34px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: transform 340ms var(--ease-bounce), width 320ms var(--ease-spring);
+      pointer-events: none;
+    }
+
+    .nav-item {
+      position: relative;
+      z-index: 2;
+      height: 34px;
+      padding: 0 14px;
+      border: 0;
+      background: transparent;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-sec);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 180ms ease, transform 140ms var(--ease-bounce);
+    }
+    .nav-item:active { transform: scale(0.95); }
+    .nav-item.active { color: var(--ink); }
+
+    .nav-badge {
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.22);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+      color: var(--accent-hi);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* === CENTER DYNAMIC ISLAND CAPSULE === */
+    .island-anchor {
+      position: relative;
+      justify-self: center;
+      width: 230px;
+      height: 44px;
+    }
+
+    .island {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      min-width: 230px;
+      max-width: 440px;
+      min-height: 44px;
+      border-radius: 22px;
+      background: #040507;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      overflow: hidden;
+      cursor: pointer;
+      transition:
+        min-width 420ms var(--ease-bounce),
+        border-radius 360ms var(--ease-spring),
+        border-color 260ms ease,
+        box-shadow 300ms ease,
+        transform 180ms var(--ease-bounce);
+    }
+    .island:active { transform: translateX(-50%) scale(0.97); }
+    .island[data-mode="downloading"],
+    .island[data-mode="unpacking"],
+    .island[data-mode="installing"],
+    .island[data-mode="resolving"] {
+      min-width: 312px;
+      border-color: rgba(74, 222, 128, 0.38);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78), 0 0 26px rgba(34, 197, 94, 0.16);
+    }
+    .island[data-mode="done"] {
+      min-width: 280px;
+      border-color: rgba(74, 222, 128, 0.65);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78), 0 0 28px rgba(34, 197, 94, 0.25);
+    }
+    .island[data-mode="error"] {
+      min-width: 300px;
+      border-color: rgba(239, 68, 68, 0.55);
+    }
+    .island.expanded {
+      min-width: 380px;
+      border-radius: 24px;
+      cursor: default;
+    }
+    .island.expanded:active { transform: translateX(-50%); }
+
+    .island-bar {
+      height: 42px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 11px;
+    }
+
+    .idl-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .idl-led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-hi);
+      box-shadow: 0 0 9px rgba(74, 222, 128, 0.75);
+      flex-shrink: 0;
+    }
+    .island[data-mode="error"] .idl-led {
+      background: var(--danger);
+      box-shadow: 0 0 9px rgba(239, 68, 68, 0.75);
+    }
+    .island[data-mode="sig_mismatch"] {
+      min-width: 312px;
+      border-color: rgba(245, 158, 11, 0.65);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 24px rgba(245, 158, 11, 0.22);
+    }
+    .island[data-mode="sig_mismatch"] .idl-sub { color: #FCD34D; }
+    .fav-btn.is-fav {
+      background: rgba(245, 158, 11, 0.20);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #FCD34D;
+    }
+    .idl-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      display: none;
+      flex-shrink: 0;
+    }
+    .island[data-has-thumb="1"] .idl-thumb { display: block; }
+    .island[data-has-thumb="1"] .idl-led { display: none; }
+
+    .idl-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .idl-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 210px;
+    }
+    .idl-sub {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--accent-hi);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .island[data-mode="idle"] .idl-sub { color: var(--ink-sec); }
+    .island[data-mode="error"] .idl-sub { color: #FCA5A5; }
+
+    .idl-ring {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      display: none;
+    }
+    .island[data-mode="downloading"] .idl-ring,
+    .island[data-mode="unpacking"] .idl-ring,
+    .island[data-mode="installing"] .idl-ring,
+    .island[data-mode="resolving"] .idl-ring {
+      display: block;
+    }
+    .idl-ring-arc {
+      transition: stroke-dashoffset 180ms linear;
+    }
+
+    .idl-chevron {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink-dim);
+      padding-left: 2px;
+    }
+
+    .island-drawer {
+      display: none;
+      padding: 4px 14px 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      flex-direction: column;
+      gap: 10px;
+      animation: fadeSlideIn 260ms var(--ease-spring);
+    }
+    .island.expanded .island-drawer { display: flex; }
+
+    .drawer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--ink-sec);
+    }
+    .drawer-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .mini-btn {
+      flex: 1;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+    .mini-btn.danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.40);
+      color: #FCA5A5;
+    }
+
+    /* Right HUD Search + Root toggle */
+    .right-hud {
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .search-pill {
+      height: 44px;
+      width: 248px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: var(--hud);
+      border: 1px solid var(--hud-border);
+      backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: width 280ms var(--ease-spring), border-color 200ms ease;
+    }
+    .search-pill:focus-within {
+      width: 290px;
+      border-color: rgba(74, 222, 128, 0.45);
+    }
+    .search-pill input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: 0;
+      outline: 0;
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 12.5px;
+      user-select: text;
+    }
+    .search-pill input::placeholder { color: var(--ink-dim); }
+    .search-clear {
+      border: 0;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--ink);
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-size: 12px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .search-clear.show { display: inline-flex; }
+
+    .su-pill {
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--hud);
+      border: 1px solid var(--hud-border);
+      backdrop-filter: blur(18px);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      transition: transform 150ms var(--ease-bounce), border-color 200ms ease;
+    }
+    .su-pill:active { transform: scale(0.95); }
+    .su-led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-hi);
+      box-shadow: 0 0 8px rgba(74, 222, 128, 0.8);
+    }
+    .su-pill.off .su-led {
+      background: var(--amber);
+      box-shadow: none;
+    }
+
+    /* === FULL-BLEED CINEMATIC HERO CAROUSEL === */
+    .hero {
+      position: relative;
+      min-height: 344px;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 22px 28px;
+      gap: 24px;
+      background: #0D1015;
+    }
+
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 28%;
+      transform: scale(1.03);
+      transition: opacity 420ms ease, transform 700ms var(--ease-spring);
+    }
+    .hero.switching .hero-bg {
+      opacity: 0.35;
+      transform: scale(1.07);
+    }
+
+    .hero-scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg, rgba(7, 8, 10, 0.96) 0%, rgba(7, 8, 10, 0.84) 39%, rgba(7, 8, 10, 0.28) 76%, rgba(7, 8, 10, 0.45) 100%),
+        linear-gradient(0deg, rgba(7, 8, 10, 0.92) 0%, transparent 56%);
+    }
+
+    .hero-left {
+      position: relative;
+      z-index: 3;
+      max-width: 580px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      transition: opacity 280ms ease, transform 360ms var(--ease-spring);
+    }
+    .hero.switching .hero-left {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    .hero-app-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .hero-ico {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      background: #141820;
+    }
+    .hero-eyebrow {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      color: var(--accent-hi);
+      text-transform: uppercase;
+    }
+    .hero-title {
+      font-size: clamp(25px, 2.5vw, 32px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.08;
+      margin-top: 3px;
+    }
+
+    .hero-desc {
+      font-size: 13.5px;
+      line-height: 1.48;
+      color: #D2DAE3;
+      max-width: 520px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .hero-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .meta-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #E5EBF2;
+    }
+    .meta-tag.ok {
+      color: var(--accent-hi);
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(74, 222, 128, 0.30);
+    }
+
+    .build-switch {
+      display: inline-flex;
+      align-self: flex-start;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(11, 14, 18, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .bs-opt {
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-sec);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 200ms ease, color 180ms ease, transform 120ms var(--ease-bounce);
+    }
+    .bs-opt:active { transform: scale(0.96); }
+    .bs-opt.active {
+      background: rgba(245, 158, 11, 0.22);
+      color: #FCD34D;
+      border-color: rgba(245, 158, 11, 0.42);
+    }
+    .bs-opt.active.orig {
+      background: rgba(34, 197, 94, 0.20);
+      color: var(--accent-hi);
+      border-color: rgba(74, 222, 128, 0.42);
+    }
+
+    .hero-cta-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 2px;
+    }
+    .btn-cta {
+      height: 42px;
+      padding: 0 20px;
+      border-radius: 999px;
+      border: 0;
+      background: linear-gradient(180deg, #4ADE80 0%, #22C55E 100%);
+      color: var(--accent-ink);
+      font-family: var(--font);
+      font-size: 13.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(34, 197, 94, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      transition: transform 150ms var(--ease-bounce), filter 160ms ease;
+    }
+    .btn-cta:active { transform: scale(0.95); }
+    .btn-glass {
+      height: 42px;
+      padding: 0 17px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(12px);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: transform 150ms var(--ease-bounce), background 180ms ease;
+    }
+    .btn-glass:active { transform: scale(0.95); }
+
+    .hero-right {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 14px;
+      transition: opacity 260ms ease, transform 360ms var(--ease-spring);
+    }
+    .hero.switching .hero-right {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+
+    .scr-strip {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .scr-frame {
+      width: 144px;
+      height: 84px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+      background: #0D1117;
+      cursor: pointer;
+      transition: transform 240ms var(--ease-bounce), border-color 200ms ease;
+    }
+    .scr-frame:first-child {
+      width: 172px;
+      height: 100px;
+      border-color: rgba(74, 222, 128, 0.50);
+    }
+    .scr-frame:active { transform: scale(0.95); }
+    .scr-frame img { width: 100%; height: 100%; object-fit: cover; }
+
+    .hero-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hero-arrow {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(7, 8, 10, 0.68);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .carousel-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(7, 8, 10, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      backdrop-filter: blur(10px);
+    }
+    .c-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.30);
+      cursor: pointer;
+      transition: width 320ms var(--ease-bounce), background 200ms ease;
+    }
+    .c-dot.active {
+      width: 24px;
+      background: var(--accent-hi);
+    }
+
+    /* === CATALOG SHELF & GRID === */
+    .shelf {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .shelf-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .shelf-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .shelf-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .shelf-sub {
+      font-size: 12.5px;
+      color: var(--ink-sec);
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .f-pill {
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-sec);
+      cursor: pointer;
+      transition: background 180ms ease, color 180ms ease, transform 130ms var(--ease-bounce);
+    }
+    .f-pill:active { transform: scale(0.95); }
+    .f-pill.active {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.26);
+      color: var(--ink);
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 15px;
+    }
+
+    @keyframes cardEnter {
+      from { opacity: 0; transform: translateY(14px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .game-card {
+      position: relative;
+      aspect-ratio: 16 / 9.8;
+      border-radius: 18px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      cursor: pointer;
+      animation: cardEnter 380ms var(--ease-spring) backwards;
+      animation-delay: var(--d, 0ms);
+      transition: transform 220ms var(--ease-bounce), border-color 200ms ease;
+    }
+    .game-card:active {
+      transform: scale(0.965);
+    }
+    .game-card.installed {
+      border-color: rgba(74, 222, 128, 0.34);
+    }
+
+    .gc-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 420ms var(--ease-spring);
+    }
+    .gc-ico-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: 24px;
+      background: radial-gradient(circle at 50% 35%, rgba(34, 197, 94, 0.16), #0D1015 72%);
+    }
+    .gc-ico-fallback img {
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      object-fit: cover;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .gc-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(10, 12, 16, 0.12) 0%, rgba(10, 12, 16, 0.45) 45%, rgba(10, 12, 16, 0.96) 86%, #0B0D10 100%);
+    }
+
+    .gc-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 3;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      font-weight: 800;
+      backdrop-filter: blur(10px);
+    }
+    .gc-badge.ok {
+      background: rgba(34, 197, 94, 0.90);
+      color: #03160A;
+    }
+    .gc-badge.mod {
+      background: rgba(15, 18, 22, 0.80);
+      color: #FCD34D;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+    .gc-badge.orig {
+      background: rgba(15, 18, 22, 0.80);
+      color: #E2E8F0;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .gc-body {
+      position: relative;
+      z-index: 3;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .gc-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gc-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-sec);
+      gap: 8px;
+    }
+
+    .load-more-row {
+      display: flex;
+      justify-content: center;
+      padding-top: 8px;
+    }
+
+    /* === LIBRARY INSTALLED ROWS === */
+    .lib-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .lib-card {
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 14px;
+      padding: 13px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .lib-info { min-width: 0; }
+    .lib-name {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lib-pkg {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-sec);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* === GAME DETAIL SHEET MODAL (SHARED-ELEMENT STYLE) === */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(4, 5, 8, 0.78);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 260ms ease;
+    }
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 1040px;
+      max-height: 90vh;
+      border-radius: 24px;
+      background: #0D1014;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 32px 84px rgba(0, 0, 0, 0.85);
+      overflow-y: auto;
+      transform: translateY(28px) scale(0.95);
+      transition: transform 380ms var(--ease-spring);
+    }
+    .sheet-backdrop.open .sheet {
+      transform: translateY(0) scale(1);
+    }
+
+    .sheet-hero {
+      position: relative;
+      height: 240px;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      padding: 22px 26px;
+    }
+    .sheet-hero img.sh-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .sheet-hero .sh-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(13, 16, 20, 0.15) 0%, #0D1014 100%);
+    }
+    .sh-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 5;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(7, 8, 10, 0.72);
+      color: var(--ink);
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .sh-head {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 16px;
+    }
+    .sh-title-row {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      min-width: 0;
+    }
+    .sh-ico {
+      width: 66px;
+      height: 66px;
+      border-radius: 17px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      background: #141922;
+      flex-shrink: 0;
+    }
+    .sh-title { font-size: 26px; font-weight: 800; letter-spacing: -0.025em; }
+    .sh-cat { font-family: var(--mono); font-size: 11px; color: var(--accent-hi); margin-top: 3px; }
+
+    .sheet-body {
+      padding: 6px 26px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .sh-desc {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--ink-sec);
+    }
+
+    .sh-scr-row {
+      display: flex;
+      gap: 11px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .sh-scr-item {
+      height: 132px;
+      min-width: 220px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .sh-scr-item img { width: 100%; height: 100%; object-fit: cover; }
+
+    .builds-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .builds-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .build-card {
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .bc-info { flex: 1; min-width: 0; }
+    .bc-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .bc-name { font-size: 14px; font-weight: 700; }
+    .bc-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink-sec);
+    }
+    .bc-pill.orig { background: rgba(34, 197, 94, 0.18); color: var(--accent-hi); }
+    .bc-pill.mod { background: var(--amber-soft); color: #FCD34D; }
+    .bc-desc {
+      margin-top: 6px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--ink-sec);
+    }
+    .bc-meta {
+      margin-top: 7px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-dim);
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* === LIGHTBOX FOR SCREENSHOTS === */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(0, 0, 0, 0.90);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 94%;
+      max-height: 92vh;
+      border-radius: 14px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.9);
+    }
+
+    .skeleton-box {
+      padding: 36px;
+      text-align: center;
+      color: var(--ink-sec);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    @media (max-width: 980px) {
+      .hud-wrap { grid-template-columns: 1fr; justify-items: center; }
+      .nav-pill, .right-hud { justify-self: center; }
+      .hero { flex-direction: column; align-items: flex-start; }
+      .hero-right { align-items: flex-start; }
+      .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .lib-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg" id="ambientBg"></div>
+
+  <div class="app">
+    <!-- FLOATING DYNAMIC ISLAND HUD -->
+    <header class="hud-wrap">
+      <nav class="nav-pill" id="navPill">
+        <div class="nav-glider" id="navGlider"></div>
+        <button class="nav-item active" data-tab="home" type="button">Витрина</button>
+        <button class="nav-item" data-tab="games" type="button">Игры</button>
+        <button class="nav-item" data-tab="apps" type="button">Приложения</button>
+        <button class="nav-item" data-tab="mods" type="button">Моды</button>
+        <button class="nav-item" data-tab="library" type="button">
+          Библиотека <span class="nav-badge" id="libBadge">0</span>
+        </button>
+      </nav>
+
+      <!-- DYNAMIC ISLAND PILL -->
+      <div class="island-anchor">
+        <div class="island" id="island" data-mode="idle" data-has-thumb="0">
+          <div class="island-bar" id="islandBar">
+            <div class="idl-left">
+              <span class="idl-led"></span>
+              <img class="idl-thumb" id="idlThumb" src="" alt="" />
+              <div class="idl-text">
+                <span class="idl-title" id="idlTitle">AndroVault · RU</span>
+                <span class="idl-sub" id="idlSub">Готов к установке</span>
+              </div>
+            </div>
+            <svg class="idl-ring" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2.8" />
+              <circle id="idlArc" class="idl-ring-arc" cx="12" cy="12" r="9" fill="none" stroke="#4ADE80"
+                stroke-width="2.8" stroke-linecap="round" stroke-dasharray="56.55" stroke-dashoffset="56.55"
+                transform="rotate(-90 12 12)" />
+            </svg>
+            <span class="idl-chevron" id="idlChevron">▾</span>
+          </div>
+
+          <div class="island-drawer">
+            <div class="drawer-row">
+              <span>Статус загрузчика</span>
+              <strong id="drawerStatusTxt" class="mono">Ожидание</strong>
+            </div>
+            <div class="drawer-row">
+              <span>Root автоустановка (pm install + OBB)</span>
+              <strong id="drawerRootTxt" class="mono">ВКЛ</strong>
+            </div>
+            <div class="drawer-actions">
+              <button class="mini-btn" id="btnToggleRootDrawer" type="button">Переключить Root</button>
+              <button class="mini-btn primary" id="btnDrawerAction" type="button">Обновить витрину</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="right-hud">
+        <div class="search-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input id="searchInput" type="search" placeholder="Поиск игр и модов..." />
+          <button id="searchClear" class="search-clear" type="button">×</button>
+        </div>
+        <button id="suPill" class="su-pill" type="button" title="Тихая установка через su">
+          <span class="su-led"></span>
+          <span id="suLabel">ROOT</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- HERO SHOWCASE (ONLY ON HOME) -->
+    <section class="hero" id="heroSection">
+      <img class="hero-bg" id="heroBg" src="" alt="" />
+      <div class="hero-scrim"></div>
+
+      <div class="hero-left">
+        <div class="hero-app-head">
+          <img class="hero-ico" id="heroIco" src="" alt="" />
+          <div>
+            <div class="hero-eyebrow" id="heroEyebrow">Выбор витрины · Androeed.io</div>
+            <h1 class="hero-title" id="heroTitle">Загрузка каталога...</h1>
+          </div>
+        </div>
+
+        <p class="hero-desc" id="heroDesc">Получаем свежие релизы и подборку сборок...</p>
+
+        <div class="hero-meta-row" id="heroMetaRow"></div>
+        <div class="build-switch" id="heroBuildSwitch"></div>
+
+        <div class="hero-cta-row">
+          <button class="btn-cta" id="heroInstallBtn" type="button">Установить в 1 тап</button>
+          <button class="btn-glass" id="heroDetailBtn" type="button">Все версии и скриншоты</button>
+          <button class="btn-glass fav-btn" id="heroFavBtn" type="button" title="В избранное">☆</button>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <div class="scr-strip" id="heroScrStrip"></div>
+        <div class="hero-controls">
+          <button class="hero-arrow" id="heroPrev" type="button">‹</button>
+          <div class="carousel-dots" id="heroDots"></div>
+          <button class="hero-arrow" id="heroNext" type="button">›</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN SHELF -->
+    <section class="shelf">
+      <div class="shelf-head">
+        <div class="shelf-title-wrap">
+          <h2 class="shelf-title" id="shelfTitle">Сейчас в топе Androeed</h2>
+          <span class="shelf-sub" id="shelfSub">Без рекламы · Прямая установка на планшет</span>
+        </div>
+        <div class="filter-pills" id="filterPills">
+          <button class="f-pill active" data-filter="all" type="button">Всё подряд</button>
+          <button class="f-pill" data-filter="orig" type="button">Оригинал</button>
+          <button class="f-pill" data-filter="mod" type="button">С модами</button>
+          <button class="f-pill" data-filter="fav" type="button">Избранное</button>
+          <button class="f-pill" data-filter="installed" type="button">Установлено</button>
+        </div>
+      </div>
+
+      <div id="catalogHost">
+        <div class="skeleton-box">Подключение к androeed.io...</div>
+      </div>
+
+      <div class="load-more-row" id="loadMoreRow" style="display:none;">
+        <button class="btn-glass" id="btnLoadMore" type="button">Загрузить ещё</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- GAME DETAIL SHEET MODAL -->
+  <div class="sheet-backdrop" id="detailBackdrop">
+    <div class="sheet" id="detailSheet">
+      <div class="sheet-hero">
+        <img class="sh-bg" id="shBg" src="" alt="" />
+        <div class="sh-scrim"></div>
+        <button class="sh-close" id="shClose" type="button">×</button>
+        <div class="sh-head">
+          <div class="sh-title-row">
+            <img class="sh-ico" id="shIco" src="" alt="" />
+            <div>
+              <h2 class="sh-title" id="shTitle">...</h2>
+              <div class="sh-cat" id="shCat">...</div>
+            </div>
+          </div>
+          <div id="shLaunchHost"></div>
+        </div>
+      </div>
+
+      <div class="sheet-body" id="shBody">
+        <div class="skeleton-box">Загрузка сборок и скриншотов...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREENSHOT LIGHTBOX -->
+  <div class="lightbox" id="lightbox">
+    <img id="lightboxImg" src="" alt="" />
+  </div>
+
+  <script>
+    const hasNative = typeof window.VaultBridge !== 'undefined';
+    const $ = (id) => document.getElementById(id);
+
+    let currentTab = 'home';
+    let currentFilter = 'all';
+    let currentQuery = '';
+    let currentPage = 1;
+    let featuredList = [];
+    let catalogItems = [];
+    let heroIdx = 0;
+    let heroTimer = null;
+    let heroSelectedBuildIdx = 0;
+    let detailCache = {};
+    let installedState = { bySlug: {}, byNormLabel: {}, installed: [], count: 0 };
+    let rootAuto = true;
+    let rootAvailable = false;
+    let dlState = { status: 'idle', slug: '', title: '', pkg: '' };
+    let currentDetailSlug = '';
+    let updateList = [];
+    let checkingUpdates = false;
+
+    function loadFavs() {
+      try { return JSON.parse(localStorage.getItem('av_favs') || '[]'); } catch (e) { return []; }
+    }
+    function saveFavs(list) {
+      try { localStorage.setItem('av_favs', JSON.stringify(list)); } catch (e) {}
+    }
+    function isFav(slug) {
+      return loadFavs().some((x) => x.slug === slug);
+    }
+    function toggleFav(item) {
+      if (!item || !item.slug) return false;
+      const list = loadFavs();
+      const idx = list.findIndex((x) => x.slug === item.slug);
+      let added = false;
+      if (idx >= 0) {
+        list.splice(idx, 1);
+      } else {
+        list.unshift({
+          slug: item.slug,
+          title: item.title || item.slug,
+          icon: item.icon || '',
+          poster: item.poster || '',
+          version: item.version || '',
+          size: item.size || '',
+          modLabel: item.modLabel || '',
+          isMod: !!item.isMod
+        });
+        added = true;
+      }
+      saveFavs(list);
+      return added;
+    }
+
+    const HERO_AMBIENTS = [
+      ['rgba(34, 197, 94, 0.16)', 'rgba(14, 165, 233, 0.10)'],
+      ['rgba(56, 189, 248, 0.16)', 'rgba(16, 185, 129, 0.10)'],
+      ['rgba(245, 158, 11, 0.15)', 'rgba(34, 197, 94, 0.08)'],
+      ['rgba(16, 185, 129, 0.16)', 'rgba(245, 158, 11, 0.08)']
+    ];
+
+    function normTitle(s) {
+      return String(s || '').toLowerCase().replace(/\[.*?\]/g, ' ').replace(/[^a-zа-яё0-9]+/g, '').trim();
+    }
+
+    function matchInstalled(item) {
+      if (!item) return null;
+      if (installedState.bySlug && installedState.bySlug[item.slug]) {
+        return installedState.bySlug[item.slug];
+      }
+      const n = normTitle(item.title);
+      if (n.length >= 3 && installedState.byNormLabel && installedState.byNormLabel[n]) {
+        return installedState.byNormLabel[n];
+      }
+      return null;
+    }
+
+    function updateNavGlider() {
+      const active = document.querySelector('#navPill .nav-item.active');
+      const glider = $('navGlider');
+      if (!active || !glider) return;
+      glider.style.width = active.offsetWidth + 'px';
+      glider.style.transform = 'translateX(' + active.offsetLeft + 'px)';
+    }
+
+    function updateRootUI() {
+      $('suPill').classList.toggle('off', !rootAuto || !rootAvailable);
+      $('suLabel').textContent = !rootAvailable ? 'NO ROOT' : (rootAuto ? 'ROOT' : 'ASK');
+      $('drawerRootTxt').textContent = !rootAvailable ? 'НЕТ SU' : (rootAuto ? 'ВКЛ (pm install)' : 'ВЫКЛ');
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // === HERO RENDER & CAROUSEL ===
+    function renderHeroSlide(idx) {
+      if (!featuredList.length) return;
+      heroIdx = ((idx % featuredList.length) + featuredList.length) % featuredList.length;
+      const item = featuredList[heroIdx];
+      const amb = HERO_AMBIENTS[heroIdx % HERO_AMBIENTS.length];
+      document.documentElement.style.setProperty('--ambient-a', amb[0]);
+      document.documentElement.style.setProperty('--ambient-b', amb[1]);
+
+      const hero = $('heroSection');
+      hero.classList.add('switching');
+      setTimeout(() => {
+        $('heroBg').src = item.poster || item.icon || '';
+        $('heroIco').src = item.icon || item.poster || '';
+        $('heroTitle').textContent = item.title || '...';
+        $('heroEyebrow').textContent = 'Выбор витрины · ' + (heroIdx + 1) + ' из ' + featuredList.length;
+
+        const inst = matchInstalled(item);
+        const meta = [];
+        if (item.buildsCount) meta.push('<span class="meta-tag">' + item.buildsCount + ' сб.</span>');
+        if (item.modLabel) meta.push('<span class="meta-tag">' + escapeHtml(item.modLabel) + '</span>');
+        if (inst) meta.push('<span class="meta-tag ok">Установлено · ' + escapeHtml(inst.ver || '') + '</span>');
+        $('heroMetaRow').innerHTML = meta.join('');
+
+        // Render cached detail if loaded, otherwise fetch lazily
+        const cached = detailCache[item.slug];
+        if (cached) {
+          applyDetailToHero(item.slug, cached);
+        } else {
+          $('heroDesc').textContent = 'Загрузка описания, сборок и скриншотов...';
+          $('heroBuildSwitch').innerHTML = '';
+          $('heroScrStrip').innerHTML = '';
+          fetchDetail(item.slug, (d) => {
+            if (featuredList[heroIdx] && featuredList[heroIdx].slug === item.slug) {
+              applyDetailToHero(item.slug, d);
+            }
+          });
+        }
+
+        // Pagination dots
+        $('heroDots').innerHTML = featuredList.map((_, i) =>
+          '<span class="c-dot ' + (i === heroIdx ? 'active' : '') + '" data-dot="' + i + '"></span>'
+        ).join('');
+        document.querySelectorAll('#heroDots .c-dot').forEach((d) => {
+          d.addEventListener('click', () => { renderHeroSlide(Number(d.dataset.dot)); restartHeroTimer(); });
+        });
+
+        hero.classList.remove('switching');
+      }, 160);
+    }
+
+    function applyDetailToHero(slug, d) {
+      const descTxt = d.ruSummary
+        ? (d.ruSummary + (d.description ? ('\n' + d.description) : ''))
+        : (d.description || 'Полная версия для Android. Выберите сборку и установите в один тап без рекламы.');
+      $('heroDesc').textContent = descTxt;
+      const builds = (d.builds || []).slice(0, 3);
+      if (heroSelectedBuildIdx >= builds.length) heroSelectedBuildIdx = 0;
+
+      $('heroBuildSwitch').innerHTML = builds.map((b, i) => {
+        const label = b.isOriginal ? 'Оригинал' : (b.isVerified ? 'Verified Mod' : 'Mod');
+        return '<button class="bs-opt ' + (i === heroSelectedBuildIdx ? 'active ' + (b.isOriginal ? 'orig' : '') : '') + '" data-bidx="' + i + '" type="button">' +
+          escapeHtml(label) + (b.size ? ' <span style="font-family:var(--mono);font-size:10.5px;opacity:.8">' + escapeHtml(b.size) + '</span>' : '') +
+        '</button>';
+      }).join('');
+
+      document.querySelectorAll('#heroBuildSwitch .bs-opt').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          heroSelectedBuildIdx = Number(btn.dataset.bidx);
+          applyDetailToHero(slug, d);
+        });
+      });
+
+      const scrs = (d.screenshots || []).slice(0, 3);
+      $('heroScrStrip').innerHTML = scrs.map((src) =>
+        '<div class="scr-frame"><img src="' + escapeHtml(src) + '" alt="" loading="lazy" /></div>'
+      ).join('');
+      document.querySelectorAll('#heroScrStrip .scr-frame').forEach((el, idx) => {
+        el.addEventListener('click', () => openLightbox(scrs[idx]));
+      });
+
+      const chosen = builds[heroSelectedBuildIdx] || builds[0];
+      const itemStub = featuredList[heroIdx] || { slug, title: d.title };
+      const inst = matchInstalled(itemStub);
+      const hMeta = [];
+      if (chosen && chosen.version) hMeta.push('<span class="meta-tag">' + escapeHtml(chosen.version) + '</span>');
+      if (chosen && chosen.size) hMeta.push('<span class="meta-tag">' + escapeHtml(chosen.size) + '</span>');
+      if (chosen && chosen.abis) hMeta.push('<span class="meta-tag">' + escapeHtml(chosen.abis.split(' · ')[0]) + '</span>');
+      if (chosen && chosen.androidMin) hMeta.push('<span class="meta-tag">Android ' + escapeHtml(chosen.androidMin) + '</span>');
+      if (inst) hMeta.push('<span class="meta-tag ok">Установлено · ' + escapeHtml(inst.ver || '') + '</span>');
+      if (hMeta.length) $('heroMetaRow').innerHTML = hMeta.join('');
+
+      $('heroInstallBtn').onclick = () => {
+        if (chosen && hasNative) {
+          window.VaultBridge.startInstall(slug, d.title || slug, d.icon || d.poster || '', chosen.downloadId, chosen.version || '');
+        } else {
+          openGameSheet(slug);
+        }
+      };
+      $('heroDetailBtn').onclick = () => openGameSheet(slug);
+      const favBtn = $('heroFavBtn');
+      const syncHeroFav = () => {
+        const f = isFav(slug);
+        favBtn.classList.toggle('is-fav', f);
+        favBtn.textContent = f ? '★' : '☆';
+      };
+      syncHeroFav();
+      favBtn.onclick = () => {
+        toggleFav({
+          slug,
+          title: d.title || slug,
+          icon: d.icon || '',
+          poster: d.poster || '',
+          version: chosen ? chosen.version : '',
+          size: chosen ? chosen.size : '',
+          isMod: chosen ? chosen.isMod : false
+        });
+        syncHeroFav();
+      };
+    }
+
+    function restartHeroTimer() {
+      if (heroTimer) clearInterval(heroTimer);
+      heroTimer = setInterval(() => {
+        if (currentTab === 'home' && !currentQuery && !document.hidden && !$('detailBackdrop').classList.contains('open') && featuredList.length > 1) {
+          renderHeroSlide(heroIdx + 1);
+        }
+      }, 7500);
+    }
+
+    // === CATALOG RENDER ===
+    function renderCatalogGrid() {
+      const host = $('catalogHost');
+      if (currentTab === 'library') {
+        renderLibrary();
+        return;
+      }
+
+      let list = currentFilter === 'fav' ? loadFavs() : catalogItems.slice();
+      if (currentFilter === 'orig') list = list.filter((it) => !it.isMod);
+      else if (currentFilter === 'mod') list = list.filter((it) => it.isMod);
+      else if (currentFilter === 'installed') list = list.filter((it) => !!matchInstalled(it));
+
+      if (!list.length) {
+        host.innerHTML = currentFilter === 'fav'
+          ? '<div class="skeleton-box">В избранном пока пусто. Откройте любую игру и нажмите «☆».</div>'
+          : '<div class="skeleton-box">Ничего не найдено по выбранному фильтру.</div>';
+        return;
+      }
+
+      host.innerHTML = '<div class="cards-grid">' + list.map((it, idx) => {
+        const inst = matchInstalled(it);
+        const badge = inst
+          ? '<span class="gc-badge ok">УСТАНОВЛЕНО</span>'
+          : (it.modLabel ? '<span class="gc-badge mod">' + escapeHtml(it.modLabel) + '</span>' : '<span class="gc-badge orig">ORIG / APK</span>');
+
+        const delay = Math.min(idx, 12) * 28;
+        const art = it.poster
+          ? '<img class="gc-art" src="' + escapeHtml(it.poster) + '" alt="" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" /><div class="gc-ico-fallback" style="display:none"><img src="' + escapeHtml(it.icon) + '" alt="" /></div>'
+          : '<div class="gc-ico-fallback"><img src="' + escapeHtml(it.icon) + '" alt="" /></div>';
+
+        return '<article class="game-card ' + (inst ? 'installed' : '') + '" style="--d:' + delay + 'ms" data-slug="' + escapeHtml(it.slug) + '">' +
+          art +
+          '<div class="gc-scrim"></div>' +
+          badge +
+          '<div class="gc-body">' +
+            '<div class="gc-title">' + escapeHtml(it.title) + '</div>' +
+            '<div class="gc-meta">' +
+              '<span>' + escapeHtml(it.version || it.updated || 'APK') + '</span>' +
+              '<span>' + escapeHtml(it.size || '') + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</article>';
+      }).join('') + '</div>';
+
+      host.querySelectorAll('.game-card').forEach((card) => {
+        card.addEventListener('click', () => openGameSheet(card.dataset.slug));
+      });
+    }
+
+    function runBatchUpdateCheck() {
+      if (!hasNative || checkingUpdates) return;
+      const cands = [];
+      const seen = new Set();
+      if (installedState.bySlug) {
+        Object.keys(installedState.bySlug).forEach((slug) => {
+          const rec = installedState.bySlug[slug];
+          seen.add(slug);
+          cands.push({ slug, pkg: rec.pkg || '', installedVer: rec.ver || rec.savedVer || '0' });
+        });
+      }
+      catalogItems.forEach((it) => {
+        if (seen.has(it.slug)) return;
+        const inst = matchInstalled(it);
+        if (inst) {
+          seen.add(it.slug);
+          cands.push({ slug: it.slug, pkg: inst.pkg || '', installedVer: inst.ver || '0' });
+        }
+      });
+      if (!cands.length) {
+        updateList = [];
+        renderLibrary();
+        return;
+      }
+      checkingUpdates = true;
+      renderLibrary();
+      window.__onUpdatesChecked = function(jsonStr) {
+        checkingUpdates = false;
+        try {
+          const res = JSON.parse(jsonStr);
+          if (res.ok) updateList = res.updates || [];
+        } catch (e) {}
+        renderLibrary();
+      };
+      window.VaultBridge.checkUpdates(JSON.stringify(cands), '__onUpdatesChecked');
+    }
+
+    function renderLibrary() {
+      const host = $('catalogHost');
+      const apps = installedState.installed || [];
+      const favs = loadFavs();
+
+      let html = '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap">' +
+        '<div style="display:flex;gap:8px;align-items:center">' +
+          '<button class="btn-cta" id="btnCheckUpdates" style="height:36px;padding:0 16px;font-size:12.5px" type="button">' +
+            (checkingUpdates ? 'Проверяю версии...' : 'Проверить обновления на Androeed') +
+          '</button>' +
+          (updateList.length ? '<span class="meta-tag ok">Найдено обновлений: ' + updateList.length + '</span>' : '') +
+        '</div>' +
+        '<span class="shelf-sub">Избранного: ' + favs.length + ' · Установлено: ' + apps.length + '</span>' +
+      '</div>';
+
+      if (updateList.length) {
+        html += '<div style="margin-bottom:18px;display:flex;flex-direction:column;gap:10px">' +
+          '<div class="shelf-title" style="font-size:15px">Доступные обновления</div>' +
+          '<div class="lib-grid">' + updateList.map((u) =>
+            '<div class="lib-card" style="border-color:rgba(74,222,128,0.38)">' +
+              '<div class="lib-info">' +
+                '<div class="lib-name">' + escapeHtml(u.title) + '</div>' +
+                '<div class="lib-pkg" style="color:var(--accent-hi)">' + escapeHtml(u.installedVer) + ' → ' + escapeHtml(u.latestVer) + (u.size ? (' · ' + escapeHtml(u.size)) : '') + '</div>' +
+              '</div>' +
+              '<button class="mini-btn primary" data-upd-slug="' + escapeHtml(u.slug) + '" data-upd-dl="' + escapeHtml(u.downloadId) + '" data-upd-ver="' + escapeHtml(u.latestVer) + '" data-upd-title="' + escapeHtml(u.title) + '" data-upd-ico="' + escapeHtml(u.icon || u.poster || '') + '" type="button">Обновить</button>' +
+            '</div>'
+          ).join('') + '</div></div>';
+      }
+
+      if (!apps.length) {
+        host.innerHTML = html + '<div class="skeleton-box">Нет сторонних приложений для отображения.</div>';
+      } else {
+        html += '<div class="lib-grid">' + apps.map((a) =>
+          '<div class="lib-card">' +
+            '<div class="lib-info">' +
+              '<div class="lib-name">' + escapeHtml(a.label) + '</div>' +
+              '<div class="lib-pkg">' + escapeHtml(a.pkg) + ' · v' + escapeHtml(a.ver || '?') + '</div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;flex-shrink:0">' +
+              '<button class="mini-btn" data-find="' + escapeHtml(a.label) + '" type="button">Найти</button>' +
+              '<button class="mini-btn primary" data-launch="' + escapeHtml(a.pkg) + '" type="button">Открыть</button>' +
+            '</div>' +
+          '</div>'
+        ).join('') + '</div>';
+        host.innerHTML = html;
+      }
+
+      const chkBtn = $('btnCheckUpdates');
+      if (chkBtn) chkBtn.addEventListener('click', runBatchUpdateCheck);
+
+      host.querySelectorAll('[data-upd-dl]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (hasNative) {
+            window.VaultBridge.startInstall(b.dataset.updSlug, b.dataset.updTitle, b.dataset.updIco, b.dataset.updDl, b.dataset.updVer);
+          }
+        });
+      });
+      host.querySelectorAll('[data-launch]').forEach((b) => {
+        b.addEventListener('click', () => { if (hasNative) window.VaultBridge.launchPackage(b.dataset.launch); });
+      });
+      host.querySelectorAll('[data-find]').forEach((b) => {
+        b.addEventListener('click', () => {
+          $('searchInput').value = b.dataset.find;
+          runSearch(b.dataset.find);
+        });
+      });
+    }
+
+    // === DETAIL SHEET MODAL ===
+    function openGameSheet(slug) {
+      currentDetailSlug = slug;
+      const stub = catalogItems.find((x) => x.slug === slug) || featuredList.find((x) => x.slug === slug) || {};
+      $('shBg').src = stub.poster || stub.icon || '';
+      $('shIco').src = stub.icon || stub.poster || '';
+      $('shTitle').textContent = stub.title || slug;
+      $('shCat').textContent = 'Загрузка сборки и скриншотов...';
+      $('shBody').innerHTML = '<div class="skeleton-box">Получаем данные с androeed.io...</div>';
+      $('shLaunchHost').innerHTML = '';
+      $('detailBackdrop').classList.add('open');
+
+      fetchDetail(slug, (d) => {
+        if (currentDetailSlug !== slug) return;
+        $('shBg').src = d.poster || d.icon || stub.poster || '';
+        $('shIco').src = d.icon || d.poster || stub.icon || '';
+        $('shTitle').textContent = d.title || slug;
+        $('shCat').textContent = (d.category || 'Android') + ' · androeed.io';
+
+        const inst = matchInstalled({ slug, title: d.title });
+        const favIcon = isFav(slug);
+        $('shLaunchHost').innerHTML =
+          (inst && inst.pkg ? '<button class="btn-cta" id="shOpenPkgBtn" type="button">Открыть · v' + escapeHtml(inst.ver || '') + '</button>' : '') +
+          '<button class="btn-glass fav-btn ' + (favIcon ? 'is-fav' : '') + '" id="shFavBtn" style="margin-left:8px" type="button">' + (favIcon ? '★ В избранном' : '☆ В избранное') + '</button>';
+        if ($('shOpenPkgBtn')) {
+          $('shOpenPkgBtn').onclick = () => { if (hasNative) window.VaultBridge.launchPackage(inst.pkg); };
+        }
+        $('shFavBtn').onclick = () => {
+          const added = toggleFav({ slug, title: d.title || slug, icon: d.icon || '', poster: d.poster || '', version: '', size: '', isMod: false });
+          $('shFavBtn').classList.toggle('is-fav', added);
+          $('shFavBtn').textContent = added ? '★ В избранном' : '☆ В избранное';
+          if (currentFilter === 'fav') renderCatalogGrid();
+        };
+
+        const scrs = d.screenshots || [];
+        const scrHtml = scrs.length ? (
+          '<div class="sh-scr-row">' + scrs.map((s) =>
+            '<div class="sh-scr-item" data-scr="' + escapeHtml(s) + '"><img src="' + escapeHtml(s) + '" alt="" /></div>'
+          ).join('') + '</div>'
+        ) : '';
+
+        const builds = d.builds || [];
+        const buildsHtml = builds.length ? builds.map((b) => {
+          const pillCls = b.isOriginal ? 'orig' : 'mod';
+          const pillTxt = b.isOriginal ? 'ОРИГИНАЛ' : (b.isVerified ? 'VERIFIED MOD' : 'COMMUNITY MOD');
+          return '<div class="build-card">' +
+            '<div class="bc-info">' +
+              '<div class="bc-top">' +
+                '<span class="bc-name">' + escapeHtml(b.title) + '</span>' +
+                '<span class="bc-pill ' + pillCls + '">' + pillTxt + '</span>' +
+                (b.author ? '<span class="bc-pill">@' + escapeHtml(b.author) + '</span>' : '') +
+              '</div>' +
+              (b.desc ? '<div class="bc-desc">' + escapeHtml(b.desc) + '</div>' : '') +
+              '<div class="bc-meta">' +
+                (b.version ? '<span>Версия: ' + escapeHtml(b.version) + '</span>' : '') +
+                (b.size ? '<span>Размер: ' + escapeHtml(b.size) + '</span>' : '') +
+                (b.abis ? '<span>ABI: ' + escapeHtml(b.abis) + '</span>' : '') +
+                (b.androidMin ? '<span>Android: ' + escapeHtml(b.androidMin) + '</span>' : '') +
+                (b.likes ? '<span>♥ ' + b.likes + '</span>' : '') +
+              '</div>' +
+            '</div>' +
+            '<button class="btn-cta" style="height:38px;padding:0 16px;font-size:12.5px;flex-shrink:0" data-dl-id="' + escapeHtml(b.downloadId) + '" data-ver="' + escapeHtml(b.version || '') + '" type="button">Установить</button>' +
+          '</div>';
+        }).join('') : '<div class="skeleton-box">Сборки не найдены на странице.</div>';
+
+        $('shBody').innerHTML =
+          (d.ruSummary ? '<div class="meta-tag ok" style="align-self:flex-start">' + escapeHtml(d.ruSummary) + '</div>' : '') +
+          '<p class="sh-desc">' + escapeHtml(d.description || '') + '</p>' +
+          scrHtml +
+          '<div class="builds-head"><span class="shelf-title" style="font-size:16px">Доступные сборки (' + builds.length + ')</span><span class="shelf-sub">Чистая загрузка без рекламных страниц</span></div>' +
+          '<div class="builds-list">' + buildsHtml + '</div>';
+
+        $('shBody').querySelectorAll('.sh-scr-item').forEach((el) => {
+          el.addEventListener('click', () => openLightbox(el.dataset.scr));
+        });
+        $('shBody').querySelectorAll('[data-dl-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (hasNative) {
+              window.VaultBridge.startInstall(slug, d.title || slug, d.icon || d.poster || '', btn.dataset.dlId, btn.dataset.ver);
+              closeGameSheet();
+            }
+          });
+        });
+      });
+    }
+
+    function closeGameSheet() {
+      $('detailBackdrop').classList.remove('open');
+      currentDetailSlug = '';
+    }
+
+    function openLightbox(src) {
+      if (!src) return;
+      $('lightboxImg').src = src;
+      $('lightbox').classList.add('open');
+    }
+
+    // === NETWORK & BRIDGE ===
+    let cbSeq = 0;
+    function fetchDetail(slug, onReady) {
+      if (detailCache[slug]) { onReady(detailCache[slug]); return; }
+      if (!hasNative) return;
+      const cb = '__onDet_' + (++cbSeq);
+      window[cb] = function(jsonStr) {
+        delete window[cb];
+        try {
+          const res = JSON.parse(jsonStr);
+          if (res.ok) {
+            detailCache[slug] = res;
+            onReady(res);
+          }
+        } catch (e) {}
+      };
+      window.VaultBridge.loadDetail(slug, cb);
+    }
+
+    function loadTabData(tab, page) {
+      currentTab = tab;
+      currentPage = page || 1;
+      document.querySelectorAll('#navPill .nav-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      updateNavGlider();
+
+      const showHero = tab === 'home' && !currentQuery;
+      $('heroSection').style.display = showHero ? 'flex' : 'none';
+      $('filterPills').style.display = tab === 'library' ? 'none' : 'flex';
+      $('loadMoreRow').style.display = (tab === 'games' || tab === 'apps' || tab === 'mods') ? 'flex' : 'none';
+
+      if (tab === 'library') {
+        $('shelfTitle').textContent = 'Установленные приложения планшета';
+        $('shelfSub').textContent = (installedState.count || 0) + ' пакетов · Тап «Найти» сверит версию на Androeed.io';
+        renderLibrary();
+        return;
+      }
+
+      const titles = {
+        home: 'Сейчас в топе Androeed',
+        games: 'Каталог игр (RU)',
+        apps: 'Полезные приложения',
+        mods: 'Каталог модов',
+        search: 'Поиск: «' + currentQuery + '»'
+      };
+      $('shelfTitle').textContent = titles[tab] || 'Каталог';
+      $('shelfSub').textContent = currentPage > 1 ? ('Страница ' + currentPage) : 'Нажмите на любую игру для выбора сборки и установки';
+
+      if (currentPage === 1) {
+        $('catalogHost').innerHTML = '<div class="skeleton-box">Загрузка каталога androeed.io...</div>';
+      }
+
+      if (!hasNative) return;
+      const cb = '__onCat_' + (++cbSeq);
+      window[cb] = function(jsonStr) {
+        delete window[cb];
+        try {
+          const res = JSON.parse(jsonStr);
+          if (!res.ok) {
+            $('catalogHost').innerHTML = '<div class="skeleton-box">Ошибка: ' + escapeHtml(res.error) + '</div>';
+            return;
+          }
+          if (currentPage === 1) {
+            catalogItems = res.items || [];
+            if (tab === 'home' && res.featured && res.featured.length) {
+              featuredList = res.featured.slice(0, 6);
+              renderHeroSlide(0);
+              restartHeroTimer();
+            } else if (tab === 'home' && catalogItems.length) {
+              featuredList = catalogItems.slice(0, 5);
+              renderHeroSlide(0);
+              restartHeroTimer();
+            }
+          } else {
+            const existing = new Set(catalogItems.map((x) => x.slug));
+            (res.items || []).forEach((it) => { if (!existing.has(it.slug)) catalogItems.push(it); });
+          }
+          renderCatalogGrid();
+        } catch (e) {
+          $('catalogHost').innerHTML = '<div class="skeleton-box">Ошибка разбора каталога.</div>';
+        }
+      };
+      window.VaultBridge.loadCatalog(tab, currentQuery, currentPage, cb);
+    }
+
+    function runSearch(q) {
+      currentQuery = (q || '').trim();
+      $('searchClear').classList.toggle('show', currentQuery.length > 0);
+      if (currentQuery.length < 2) {
+        if (currentTab === 'search') loadTabData('home', 1);
+        return;
+      }
+      loadTabData('search', 1);
+    }
+
+    // === DYNAMIC ISLAND CALLBACKS ===
+    window.__onDownloadState = function(jsonStr) {
+      try {
+        const s = JSON.parse(jsonStr);
+        dlState = s;
+        const isl = $('island');
+        isl.dataset.mode = s.status || 'idle';
+        isl.dataset.hasThumb = s.icon ? '1' : '0';
+        if (s.icon) $('idlThumb').src = s.icon;
+
+        $('idlTitle').textContent = s.title ? s.title : 'AndroVault · RU';
+        $('idlSub').textContent = (s.pct > 0 && s.status === 'downloading')
+          ? (s.pct + '% · ' + (s.speed || ''))
+          : (s.step || s.speed || 'Готов к установке');
+
+        const arc = $('idlArc');
+        const circ = 56.55;
+        const pct = Math.max(0, Math.min(100, Number(s.pct || 0)));
+        arc.style.strokeDashoffset = (circ * (1 - pct / 100)).toFixed(2);
+
+        $('drawerStatusTxt').textContent = (s.status || 'idle') + (s.step ? (' · ' + s.step) : '');
+        const actBtn = $('btnDrawerAction');
+        if (s.status === 'downloading' || s.status === 'resolving' || s.status === 'unpacking') {
+          actBtn.textContent = 'Отменить';
+          actBtn.className = 'mini-btn danger';
+          actBtn.onclick = () => { if (hasNative) window.VaultBridge.cancelInstall(); };
+        } else if (s.status === 'sig_mismatch') {
+          isl.classList.add('expanded');
+          actBtn.textContent = 'Заменить подпись и поставить';
+          actBtn.className = 'mini-btn primary';
+          actBtn.onclick = () => { if (hasNative) window.VaultBridge.retryReplaceSignature(); };
+        } else if (s.status === 'done' && s.pkg) {
+          actBtn.textContent = 'Открыть приложение';
+          actBtn.className = 'mini-btn primary';
+          actBtn.onclick = () => { if (hasNative) window.VaultBridge.launchPackage(s.pkg); };
+          setTimeout(() => {
+            if (dlState.status === 'done') {
+              isl.dataset.mode = 'idle';
+              isl.dataset.hasThumb = '0';
+              $('idlTitle').textContent = 'AndroVault · RU';
+              $('idlSub').textContent = 'Установлено · ' + s.title;
+            }
+          }, 5500);
+        } else {
+          actBtn.textContent = 'Обновить витрину';
+          actBtn.className = 'mini-btn primary';
+          actBtn.onclick = () => { isl.classList.remove('expanded'); loadTabData(currentTab, 1); };
+        }
+      } catch (e) {}
+    };
+
+    window.__onInstalledState = function(jsonStr) {
+      try {
+        installedState = JSON.parse(jsonStr);
+        $('libBadge').textContent = String(installedState.count || 0);
+        renderCatalogGrid();
+      } catch (e) {}
+    };
+
+    window.__onEnv = function(jsonStr) {
+      try {
+        const env = JSON.parse(jsonStr);
+        rootAvailable = !!env.root;
+        rootAuto = !!env.rootAuto;
+        if (env.packages) {
+          installedState = env.packages;
+          $('libBadge').textContent = String(installedState.count || 0);
+        }
+        updateRootUI();
+        renderCatalogGrid();
+      } catch (e) {}
+    };
+
+    window.__handleAndroidBack = function() {
+      if ($('lightbox').classList.contains('open')) {
+        $('lightbox').classList.remove('open');
+        return true;
+      }
+      if ($('detailBackdrop').classList.contains('open')) {
+        closeGameSheet();
+        return true;
+      }
+      if ($('island').classList.contains('expanded')) {
+        $('island').classList.remove('expanded');
+        return true;
+      }
+      if (currentTab !== 'home' || currentQuery) {
+        currentQuery = '';
+        $('searchInput').value = '';
+        $('searchClear').classList.remove('show');
+        loadTabData('home', 1);
+        return true;
+      }
+      return false;
+    };
+
+    // === EVENT WIRING ===
+    document.querySelectorAll('#navPill .nav-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentQuery = '';
+        $('searchInput').value = '';
+        $('searchClear').classList.remove('show');
+        loadTabData(btn.dataset.tab, 1);
+      });
+    });
+
+    document.querySelectorAll('#filterPills .f-pill').forEach((p) => {
+      p.addEventListener('click', () => {
+        currentFilter = p.dataset.filter;
+        document.querySelectorAll('#filterPills .f-pill').forEach((x) => x.classList.toggle('active', x === p));
+        renderCatalogGrid();
+      });
+    });
+
+    $('heroPrev').addEventListener('click', () => { renderHeroSlide(heroIdx - 1); restartHeroTimer(); });
+    $('heroNext').addEventListener('click', () => { renderHeroSlide(heroIdx + 1); restartHeroTimer(); });
+    $('btnLoadMore').addEventListener('click', () => loadTabData(currentTab, currentPage + 1));
+
+    $('islandBar').addEventListener('click', () => $('island').classList.toggle('expanded'));
+    $('btnToggleRootDrawer').addEventListener('click', () => {
+      rootAuto = !rootAuto;
+      if (hasNative) window.VaultBridge.setRootAutoInstall(rootAuto);
+      updateRootUI();
+    });
+    $('suPill').addEventListener('click', () => {
+      if (!rootAvailable && hasNative) {
+        window.VaultBridge.checkEnvironment('__onEnv');
+        return;
+      }
+      rootAuto = !rootAuto;
+      if (hasNative) window.VaultBridge.setRootAutoInstall(rootAuto);
+      updateRootUI();
+    });
+
+    $('searchInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        $('searchInput').blur();
+        runSearch($('searchInput').value);
+      }
+    });
+    $('searchClear').addEventListener('click', () => {
+      $('searchInput').value = '';
+      runSearch('');
+    });
+
+    $('shClose').addEventListener('click', closeGameSheet);
+    $('detailBackdrop').addEventListener('click', (e) => {
+      if (e.target === $('detailBackdrop')) closeGameSheet();
+    });
+    $('lightbox').addEventListener('click', () => $('lightbox').classList.remove('open'));
+    window.addEventListener('resize', updateNavGlider);
+
+    // Boot
+    requestAnimationFrame(updateNavGlider);
+    if (hasNative) {
+      window.VaultBridge.checkEnvironment('__onEnv');
+      loadTabData('home', 1);
+    }
+  </script>
+</body>
+</html>
