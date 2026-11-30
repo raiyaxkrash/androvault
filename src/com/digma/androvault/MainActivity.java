@@ -87,6 +87,8 @@ public class MainActivity extends Activity {
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
 
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
         webView.addJavascriptInterface(new VaultBridge(), "VaultBridge");
         webView.setWebViewClient(new WebViewClient() {
             @Override

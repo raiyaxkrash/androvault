@@ -48,17 +48,18 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Ambient dominant color wash behind entire canvas */
+    /* Ambient dominant color wash behind hero top (non-fixed to avoid 1920x1200 scroll overdraw) */
     .ambient-bg {
-      position: fixed;
-      inset: 0;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 540px;
       z-index: 0;
       pointer-events: none;
       background:
-        radial-gradient(920px 460px at 68% 10%, var(--ambient-a), transparent 68%),
-        radial-gradient(640px 380px at 18% 24%, var(--ambient-b), transparent 66%),
-        #07080A;
-      transition: background 600ms var(--ease-spring);
+        radial-gradient(920px 460px at 68% 12%, var(--ambient-a), transparent 68%),
+        radial-gradient(640px 380px at 18% 30%, var(--ambient-b), transparent 66%);
     }
 
     .app {
@@ -66,22 +67,27 @@
       z-index: 1;
       max-width: 1440px;
       margin: 0 auto;
-      padding: calc(var(--safe-top) + 6px) 22px 26px;
+      padding: calc(var(--safe-top) + 64px) 22px 26px;
       display: flex;
       flex-direction: column;
       gap: 15px;
     }
 
-    /* === FLOATING DYNAMIC ISLAND HUD BAR === */
+    /* === FLOATING DYNAMIC ISLAND HUD BAR (FIXED GPU LAYER) === */
     .hud-wrap {
-      position: sticky;
-      top: calc(var(--safe-top) + 10px);
+      position: fixed;
+      top: calc(var(--safe-top) + 8px);
+      left: 50%;
+      width: min(1440px, calc(100% - 44px));
+      transform: translate3d(-50%, 0, 0);
       z-index: 40;
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 14px;
+      pointer-events: none;
     }
+    .hud-wrap > * { pointer-events: auto; }
 
     .nav-pill {
       position: relative;
@@ -89,12 +95,11 @@
       height: 44px;
       padding: 4px;
       border-radius: 999px;
-      background: var(--hud);
+      background: rgba(13, 16, 21, 0.96);
       border: 1px solid var(--hud-border);
-      backdrop-filter: blur(18px);
       display: inline-flex;
       align-items: center;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
     }
 
     .nav-glider {
@@ -106,7 +111,8 @@
       background: rgba(255, 255, 255, 0.13);
       border: 1px solid rgba(255, 255, 255, 0.12);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      transition: transform 340ms var(--ease-bounce), width 320ms var(--ease-spring);
+      will-change: transform, width;
+      transition: transform 280ms var(--ease-spring), width 260ms var(--ease-spring);
       pointer-events: none;
     }
 
@@ -151,6 +157,7 @@
     /* === CENTER DYNAMIC ISLAND CAPSULE === */
     .island-anchor {
       position: relative;
+      z-index: 10;
       justify-self: center;
       width: 230px;
       height: 44px;
@@ -160,47 +167,45 @@
       position: absolute;
       top: 0;
       left: 50%;
-      transform: translateX(-50%);
+      transform: translate3d(-50%, 0, 0);
       min-width: 230px;
       max-width: 440px;
       min-height: 44px;
       border-radius: 22px;
-      background: #040507;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      background: #06080A;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
       overflow: hidden;
+      contain: layout paint style;
+      will-change: transform;
       cursor: pointer;
       transition:
-        min-width 420ms var(--ease-bounce),
-        border-radius 360ms var(--ease-spring),
-        border-color 260ms ease,
-        box-shadow 300ms ease,
-        transform 180ms var(--ease-bounce);
+        min-width 280ms var(--ease-spring),
+        border-color 200ms ease,
+        transform 150ms var(--ease-spring);
     }
-    .island:active { transform: translateX(-50%) scale(0.97); }
+    .island:active { transform: translate3d(-50%, 0, 0) scale(0.97); }
     .island[data-mode="downloading"],
     .island[data-mode="unpacking"],
     .island[data-mode="installing"],
     .island[data-mode="resolving"] {
       min-width: 312px;
-      border-color: rgba(74, 222, 128, 0.38);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78), 0 0 26px rgba(34, 197, 94, 0.16);
+      border-color: rgba(74, 222, 128, 0.40);
     }
     .island[data-mode="done"] {
       min-width: 280px;
       border-color: rgba(74, 222, 128, 0.65);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78), 0 0 28px rgba(34, 197, 94, 0.25);
     }
     .island[data-mode="error"] {
       min-width: 300px;
       border-color: rgba(239, 68, 68, 0.55);
     }
     .island.expanded {
-      min-width: 380px;
-      border-radius: 24px;
+      min-width: 372px;
+      border-radius: 22px;
       cursor: default;
     }
-    .island.expanded:active { transform: translateX(-50%); }
+    .island.expanded:active { transform: translate3d(-50%, 0, 0); }
 
     .island-bar {
       height: 42px;
@@ -300,15 +305,29 @@
       padding-left: 2px;
     }
 
+    .island-drawer-wrap {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 280ms var(--ease-spring), opacity 200ms ease;
+    }
+    .island.expanded .island-drawer-wrap {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
     .island-drawer {
-      display: none;
-      padding: 4px 14px 14px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      min-height: 0;
+      display: flex;
       flex-direction: column;
       gap: 10px;
-      animation: fadeSlideIn 260ms var(--ease-spring);
+      padding: 0 14px;
+      transition: padding 260ms var(--ease-spring);
     }
-    .island.expanded .island-drawer { display: flex; }
+    .island.expanded .island-drawer {
+      padding: 8px 14px 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
 
     .drawer-row {
       display: flex;
@@ -359,18 +378,16 @@
       width: 248px;
       padding: 0 13px;
       border-radius: 999px;
-      background: var(--hud);
+      background: rgba(13, 16, 21, 0.94);
       border: 1px solid var(--hud-border);
-      backdrop-filter: blur(18px);
       display: flex;
       align-items: center;
       gap: 8px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      transition: width 280ms var(--ease-spring), border-color 200ms ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: border-color 180ms ease;
     }
     .search-pill:focus-within {
-      width: 290px;
-      border-color: rgba(74, 222, 128, 0.45);
+      border-color: rgba(74, 222, 128, 0.48);
     }
     .search-pill input {
       flex: 1;
@@ -403,9 +420,8 @@
       height: 44px;
       padding: 0 14px;
       border-radius: 999px;
-      background: var(--hud);
+      background: rgba(13, 16, 21, 0.94);
       border: 1px solid var(--hud-border);
-      backdrop-filter: blur(18px);
       display: inline-flex;
       align-items: center;
       gap: 7px;
@@ -416,8 +432,8 @@
       white-space: nowrap;
       flex-shrink: 0;
       cursor: pointer;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-      transition: transform 150ms var(--ease-bounce), border-color 200ms ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+      transition: transform 140ms var(--ease-spring), border-color 180ms ease;
     }
     .su-pill:active { transform: scale(0.95); }
     .su-led {
@@ -438,8 +454,9 @@
       min-height: 344px;
       border-radius: 22px;
       overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      contain: layout paint style;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
@@ -455,12 +472,13 @@
       height: 100%;
       object-fit: cover;
       object-position: center 28%;
-      transform: scale(1.03);
-      transition: opacity 420ms ease, transform 700ms var(--ease-spring);
+      transform: translate3d(0, 0, 0) scale(1.02);
+      will-change: transform, opacity;
+      transition: opacity 280ms ease, transform 480ms var(--ease-spring);
     }
     .hero.switching .hero-bg {
-      opacity: 0.35;
-      transform: scale(1.07);
+      opacity: 0.25;
+      transform: translate3d(0, 0, 0) scale(1.05);
     }
 
     .hero-scrim {
@@ -553,9 +571,8 @@
       align-self: flex-start;
       padding: 4px;
       border-radius: 12px;
-      background: rgba(11, 14, 18, 0.84);
+      background: rgba(11, 14, 18, 0.90);
       border: 1px solid rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(12px);
       gap: 4px;
       flex-wrap: wrap;
     }
@@ -614,9 +631,8 @@
       height: 42px;
       padding: 0 17px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.10);
+      background: rgba(24, 28, 34, 0.86);
       border: 1px solid rgba(255, 255, 255, 0.18);
-      backdrop-filter: blur(12px);
       color: var(--ink);
       font-family: var(--font);
       font-size: 13px;
@@ -625,7 +641,7 @@
       align-items: center;
       gap: 7px;
       cursor: pointer;
-      transition: transform 150ms var(--ease-bounce), background 180ms ease;
+      transition: transform 140ms var(--ease-spring), background 160ms ease;
     }
     .btn-glass:active { transform: scale(0.95); }
 
@@ -690,9 +706,8 @@
       gap: 6px;
       padding: 7px 11px;
       border-radius: 999px;
-      background: rgba(7, 8, 10, 0.68);
+      background: rgba(7, 8, 10, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.10);
-      backdrop-filter: blur(10px);
     }
     .c-dot {
       width: 6px;
@@ -765,32 +780,29 @@
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 15px;
+      animation: gridFade 180ms var(--ease-spring);
     }
 
-    @keyframes cardEnter {
-      from { opacity: 0; transform: translateY(14px) scale(0.97); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    @keyframes fadeSlideIn {
-      from { opacity: 0; transform: translateY(-6px); }
-      to { opacity: 1; transform: translateY(0); }
+    @keyframes gridFade {
+      from { opacity: 0; transform: translate3d(0, 8px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
     }
 
     .game-card {
       position: relative;
       aspect-ratio: 16 / 9.8;
-      border-radius: 18px;
+      border-radius: 16px;
       overflow: hidden;
+      contain: layout paint style;
+      content-visibility: auto;
+      contain-intrinsic-size: 260px 160px;
       background: var(--surface);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.10);
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
       cursor: pointer;
-      animation: cardEnter 380ms var(--ease-spring) backwards;
-      animation-delay: var(--d, 0ms);
-      transition: transform 220ms var(--ease-bounce), border-color 200ms ease;
+      transition: transform 130ms var(--ease-spring), border-color 160ms ease;
     }
     .game-card:active {
       transform: scale(0.965);
@@ -805,7 +817,6 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      transition: transform 420ms var(--ease-spring);
     }
     .gc-ico-fallback {
       position: absolute;
@@ -821,14 +832,17 @@
       height: 68px;
       border-radius: 16px;
       object-fit: cover;
-      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55);
       border: 1px solid rgba(255, 255, 255, 0.14);
     }
 
     .gc-scrim {
       position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(10, 12, 16, 0.12) 0%, rgba(10, 12, 16, 0.45) 45%, rgba(10, 12, 16, 0.96) 86%, #0B0D10 100%);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 60%;
+      background: linear-gradient(180deg, transparent 0%, rgba(10, 12, 16, 0.88) 65%, #0B0D10 100%);
+      pointer-events: none;
     }
 
     .gc-badge {
@@ -841,19 +855,18 @@
       font-family: var(--mono);
       font-size: 9.5px;
       font-weight: 800;
-      backdrop-filter: blur(10px);
     }
     .gc-badge.ok {
-      background: rgba(34, 197, 94, 0.90);
+      background: rgba(34, 197, 94, 0.94);
       color: #03160A;
     }
     .gc-badge.mod {
-      background: rgba(15, 18, 22, 0.80);
+      background: rgba(13, 16, 20, 0.90);
       color: #FCD34D;
-      border: 1px solid rgba(245, 158, 11, 0.45);
+      border: 1px solid rgba(245, 158, 11, 0.48);
     }
     .gc-badge.orig {
-      background: rgba(15, 18, 22, 0.80);
+      background: rgba(13, 16, 20, 0.90);
       color: #E2E8F0;
       border: 1px solid rgba(255, 255, 255, 0.18);
     }
@@ -929,15 +942,15 @@
       position: fixed;
       inset: 0;
       z-index: 60;
-      background: rgba(4, 5, 8, 0.78);
-      backdrop-filter: blur(12px);
+      background: rgba(4, 5, 8, 0.84);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 28px;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 260ms ease;
+      will-change: opacity;
+      transition: opacity 200ms ease;
     }
     .sheet-backdrop.open {
       opacity: 1;
@@ -951,13 +964,17 @@
       border-radius: 24px;
       background: #0D1014;
       border: 1px solid rgba(255, 255, 255, 0.13);
-      box-shadow: 0 32px 84px rgba(0, 0, 0, 0.85);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
       overflow-y: auto;
-      transform: translateY(28px) scale(0.95);
-      transition: transform 380ms var(--ease-spring);
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      contain: layout style;
+      will-change: transform;
+      transform: translate3d(0, 22px, 0) scale(0.97);
+      transition: transform 280ms var(--ease-spring);
     }
     .sheet-backdrop.open .sheet {
-      transform: translateY(0) scale(1);
+      transform: translate3d(0, 0, 0) scale(1);
     }
 
     .sheet-hero {
@@ -1182,18 +1199,20 @@
             <span class="idl-chevron" id="idlChevron">▾</span>
           </div>
 
-          <div class="island-drawer">
-            <div class="drawer-row">
-              <span>Статус загрузчика</span>
-              <strong id="drawerStatusTxt" class="mono">Ожидание</strong>
-            </div>
-            <div class="drawer-row">
-              <span>Root автоустановка (pm install + OBB)</span>
-              <strong id="drawerRootTxt" class="mono">ВКЛ</strong>
-            </div>
-            <div class="drawer-actions">
-              <button class="mini-btn" id="btnToggleRootDrawer" type="button">Переключить Root</button>
-              <button class="mini-btn primary" id="btnDrawerAction" type="button">Обновить витрину</button>
+          <div class="island-drawer-wrap">
+            <div class="island-drawer">
+              <div class="drawer-row">
+                <span>Статус загрузчика</span>
+                <strong id="drawerStatusTxt" class="mono">Ожидание</strong>
+              </div>
+              <div class="drawer-row">
+                <span>Root автоустановка (pm install + OBB)</span>
+                <strong id="drawerRootTxt" class="mono">ВКЛ</strong>
+              </div>
+              <div class="drawer-actions">
+                <button class="mini-btn" id="btnToggleRootDrawer" type="button">Переключить Root</button>
+                <button class="mini-btn primary" id="btnDrawerAction" type="button">Обновить витрину</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1216,12 +1235,12 @@
 
     <!-- HERO SHOWCASE (ONLY ON HOME) -->
     <section class="hero" id="heroSection">
-      <img class="hero-bg" id="heroBg" src="" alt="" />
+      <img class="hero-bg" id="heroBg" src="" alt="" decoding="async" />
       <div class="hero-scrim"></div>
 
       <div class="hero-left">
         <div class="hero-app-head">
-          <img class="hero-ico" id="heroIco" src="" alt="" />
+          <img class="hero-ico" id="heroIco" src="" alt="" decoding="async" />
           <div>
             <div class="hero-eyebrow" id="heroEyebrow">Выбор витрины · Androeed.io</div>
             <h1 class="hero-title" id="heroTitle">Загрузка каталога...</h1>
@@ -1402,6 +1421,17 @@
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    function preloadHeroNext(idx) {
+      if (!featuredList.length) return;
+      const next = featuredList[((idx % featuredList.length) + featuredList.length) % featuredList.length];
+      if (next && (next.poster || next.icon)) {
+        const im = new Image();
+        im.src = next.poster || next.icon;
+        if (im.decode) im.decode().catch(() => {});
+      }
+      if (next && !detailCache[next.slug]) fetchDetail(next.slug, () => {});
+    }
+
     // === HERO RENDER & CAROUSEL ===
     function renderHeroSlide(idx) {
       if (!featuredList.length) return;
@@ -1449,8 +1479,9 @@
           d.addEventListener('click', () => { renderHeroSlide(Number(d.dataset.dot)); restartHeroTimer(); });
         });
 
-        hero.classList.remove('switching');
-      }, 160);
+        requestAnimationFrame(() => hero.classList.remove('switching'));
+        preloadHeroNext(heroIdx + 1);
+      }, 120);
     }
 
     function applyDetailToHero(slug, d) {
@@ -1477,7 +1508,7 @@
 
       const scrs = (d.screenshots || []).slice(0, 3);
       $('heroScrStrip').innerHTML = scrs.map((src) =>
-        '<div class="scr-frame"><img src="' + escapeHtml(src) + '" alt="" loading="lazy" /></div>'
+        '<div class="scr-frame"><img src="' + escapeHtml(src) + '" alt="" loading="lazy" decoding="async" /></div>'
       ).join('');
       document.querySelectorAll('#heroScrStrip .scr-frame').forEach((el, idx) => {
         el.addEventListener('click', () => openLightbox(scrs[idx]));
@@ -1558,12 +1589,12 @@
           ? '<span class="gc-badge ok">УСТАНОВЛЕНО</span>'
           : (it.modLabel ? '<span class="gc-badge mod">' + escapeHtml(it.modLabel) + '</span>' : '<span class="gc-badge orig">ORIG / APK</span>');
 
-        const delay = Math.min(idx, 12) * 28;
+        const prio = idx < 8 ? 'high' : 'low';
         const art = it.poster
-          ? '<img class="gc-art" src="' + escapeHtml(it.poster) + '" alt="" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" /><div class="gc-ico-fallback" style="display:none"><img src="' + escapeHtml(it.icon) + '" alt="" /></div>'
-          : '<div class="gc-ico-fallback"><img src="' + escapeHtml(it.icon) + '" alt="" /></div>';
+          ? '<img class="gc-art" src="' + escapeHtml(it.poster) + '" alt="" loading="lazy" decoding="async" fetchpriority="' + prio + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" /><div class="gc-ico-fallback" style="display:none"><img src="' + escapeHtml(it.icon) + '" alt="" decoding="async" /></div>'
+          : '<div class="gc-ico-fallback"><img src="' + escapeHtml(it.icon) + '" alt="" decoding="async" /></div>';
 
-        return '<article class="game-card ' + (inst ? 'installed' : '') + '" style="--d:' + delay + 'ms" data-slug="' + escapeHtml(it.slug) + '">' +
+        return '<article class="game-card ' + (inst ? 'installed' : '') + '" data-slug="' + escapeHtml(it.slug) + '">' +
           art +
           '<div class="gc-scrim"></div>' +
           badge +
@@ -1724,7 +1755,7 @@
         const scrs = d.screenshots || [];
         const scrHtml = scrs.length ? (
           '<div class="sh-scr-row">' + scrs.map((s) =>
-            '<div class="sh-scr-item" data-scr="' + escapeHtml(s) + '"><img src="' + escapeHtml(s) + '" alt="" /></div>'
+            '<div class="sh-scr-item" data-scr="' + escapeHtml(s) + '"><img src="' + escapeHtml(s) + '" alt="" loading="lazy" decoding="async" /></div>'
           ).join('') + '</div>'
         ) : '';
 
