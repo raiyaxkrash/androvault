@@ -194,9 +194,15 @@ public class MainActivity extends Activity {
     public class VaultBridge {
         @JavascriptInterface
         public void loadCatalog(final String tab, final String query, final int page, final String callbackName) {
+            loadCatalogFiltered(tab, query, "", 0, 0, page, callbackName);
+        }
+
+        @JavascriptInterface
+        public void loadCatalogFiltered(final String tab, final String query, final String sort,
+                                        final int categoryId, final int modType, final int page, final String callbackName) {
             netPool.submit(() -> {
                 try {
-                    JSONObject res = AndroeedParser.fetchCatalog(tab, query, page);
+                    JSONObject res = AndroeedParser.fetchCatalog(tab, query, sort, categoryId, modType, page);
                     res.put("ok", true);
                     callJs(callbackName, res.toString());
                 } catch (Exception e) {

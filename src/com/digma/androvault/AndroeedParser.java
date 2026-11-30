@@ -40,18 +40,34 @@ public final class AndroeedParser {
     }
 
     public static JSONObject fetchCatalog(String tab, String query, int page) throws Exception {
-        String url;
+        return fetchCatalog(tab, query, "", 0, 0, page);
+    }
+
+    public static JSONObject fetchCatalog(String tab, String query, String sort, int categoryId, int modType, int page) throws Exception {
+        StringBuilder ub = new StringBuilder(BASE);
         if ("search".equals(tab) && query != null && !query.trim().isEmpty()) {
-            url = BASE + "/search?q=" + URLEncoder.encode(query.trim(), "UTF-8") + "&lang=ru";
-        } else if ("games".equals(tab)) {
-            url = BASE + "/games?lang=ru" + (page > 1 ? "&page=" + page : "");
-        } else if ("apps".equals(tab)) {
-            url = BASE + "/apps?lang=ru" + (page > 1 ? "&page=" + page : "");
-        } else if ("mods".equals(tab)) {
-            url = BASE + "/mods?lang=ru" + (page > 1 ? "&page=" + page : "");
+            ub.append("/search?q=").append(URLEncoder.encode(query.trim(), "UTF-8")).append("&lang=ru");
         } else {
-            url = BASE + "/?lang=ru" + (page > 1 ? "&page=" + page : "");
+            if ("games".equals(tab)) ub.append("/games?lang=ru");
+            else if ("apps".equals(tab)) ub.append("/apps?lang=ru");
+            else if ("mods".equals(tab)) ub.append("/mods?lang=ru");
+            else if ((sort != null && !sort.isEmpty()) || categoryId > 0 || modType > 0) ub.append("/games?lang=ru");
+            else ub.append("/?lang=ru");
+
+            if (sort != null && !sort.isEmpty()) {
+                ub.append("&sort=").append(URLEncoder.encode(sort, "UTF-8"));
+            }
+            if (categoryId > 0) {
+                ub.append("&category_id=").append(categoryId);
+            }
+            if (modType > 0) {
+                ub.append("&mod_type=").append(modType);
+            }
+            if (page > 1) {
+                ub.append("&page=").append(page);
+            }
         }
+        String url = ub.toString();
 
         String html = httpGet(url, BASE + "/?lang=ru");
         JSONObject res = new JSONObject();

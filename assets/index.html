@@ -776,6 +776,73 @@
       color: var(--ink);
     }
 
+    .sort-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .sort-pills {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .s-pill {
+      height: 26px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 0;
+      background: transparent;
+      font-family: var(--font);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-sec);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 140ms ease, color 140ms ease, transform 120ms var(--ease-spring);
+    }
+    .s-pill:active { transform: scale(0.95); }
+    .s-pill.active {
+      background: rgba(34, 197, 94, 0.20);
+      color: var(--accent-hi);
+    }
+
+    .cat-ribbon {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 2px;
+    }
+    .cat-ribbon::-webkit-scrollbar { display: none; }
+    .cat-chip {
+      height: 31px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: #101317;
+      color: var(--ink-sec);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms var(--ease-spring);
+    }
+    .cat-chip:active { transform: scale(0.95); }
+    .cat-chip.active {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(74, 222, 128, 0.44);
+      color: var(--accent-hi);
+    }
+
     .cards-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1276,14 +1343,25 @@
           <h2 class="shelf-title" id="shelfTitle">Сейчас в топе Androeed</h2>
           <span class="shelf-sub" id="shelfSub">Без рекламы · Прямая установка на планшет</span>
         </div>
-        <div class="filter-pills" id="filterPills">
-          <button class="f-pill active" data-filter="all" type="button">Всё подряд</button>
-          <button class="f-pill" data-filter="orig" type="button">Оригинал</button>
-          <button class="f-pill" data-filter="mod" type="button">С модами</button>
-          <button class="f-pill" data-filter="fav" type="button">Избранное</button>
-          <button class="f-pill" data-filter="installed" type="button">Установлено</button>
+        <div class="sort-bar" id="shelfControls">
+          <div class="sort-pills" id="sortPills">
+            <button class="s-pill active" data-sort="" type="button">По умолчанию</button>
+            <button class="s-pill" data-sort="popular" type="button">Лучшее</button>
+            <button class="s-pill" data-sort="new" type="button">Новое</button>
+            <button class="s-pill" data-sort="commented" type="button">Обсуждаемое</button>
+            <button class="s-pill" data-sort="alpha" type="button">А–Я</button>
+          </div>
+          <div class="filter-pills" id="filterPills">
+            <button class="f-pill active" data-filter="all" type="button">Всё</button>
+            <button class="f-pill" data-filter="orig" type="button">Оригинал</button>
+            <button class="f-pill" data-filter="mod" type="button">Моды</button>
+            <button class="f-pill" data-filter="fav" type="button">Избранное</button>
+            <button class="f-pill" data-filter="installed" type="button">Установлено</button>
+          </div>
         </div>
       </div>
+
+      <div class="cat-ribbon" id="catRibbon"></div>
 
       <div id="catalogHost">
         <div class="skeleton-box">Подключение к androeed.io...</div>
@@ -1331,6 +1409,9 @@
 
     let currentTab = 'home';
     let currentFilter = 'all';
+    let currentSort = '';
+    let currentCatId = 0;
+    let currentModType = 0;
     let currentQuery = '';
     let currentPage = 1;
     let featuredList = [];
@@ -1339,6 +1420,60 @@
     let heroTimer = null;
     let heroSelectedBuildIdx = 0;
     let detailCache = {};
+    let catalogCache = {};
+
+    const GAME_CATS = [
+      { id: 0, label: 'Все жанры' },
+      { id: 30, label: 'Экшен' },
+      { id: 51, label: 'Стратегии' },
+      { id: 24, label: 'Ролевые (RPG)' },
+      { id: 75, label: 'Приключения' },
+      { id: 42, label: 'Гонки' },
+      { id: 12, label: 'Симуляторы' },
+      { id: 54, label: 'Аркады' },
+      { id: 45, label: 'Головоломки' },
+      { id: 15, label: 'Казуальные' },
+      { id: 90, label: 'Спортивные' },
+      { id: 60, label: 'Настольные' },
+      { id: 66, label: 'Карточные' }
+    ];
+
+    const APP_CATS = [
+      { id: 0, label: 'Все категории' },
+      { id: 21, label: 'Связь' },
+      { id: 33, label: 'Развлечения' },
+      { id: 78, label: 'Образование' },
+      { id: 84, label: 'Книги и справочники' },
+      { id: 117, label: 'Искусство и дизайн' },
+      { id: 48, label: 'Авто и транспорт' },
+      { id: 114, label: 'Финансы' },
+      { id: 63, label: 'Бизнес' },
+      { id: 129, label: 'Комиксы' },
+      { id: 123, label: 'Еда и напитки' }
+    ];
+
+    const MOD_TYPES = [
+      { id: 0, label: 'Все моды' },
+      { id: 2, label: 'Мод меню' },
+      { id: 3, label: 'Много денег' },
+      { id: 4, label: 'Бесплатные покупки' },
+      { id: 5, label: 'Без рекламы' },
+      { id: 6, label: 'Премиум' },
+      { id: 7, label: 'Unlocked' },
+      { id: 9, label: 'Бессмертие' }
+    ];
+
+    const HOME_SHORTCUTS = [
+      { key: 'top', label: 'Топ витрины', tab: 'home', sort: '', cat: 0 },
+      { key: 'best', label: 'Лучшие игры', tab: 'games', sort: 'popular', cat: 0 },
+      { key: 'new', label: 'Свежие новинки', tab: 'games', sort: 'new', cat: 0 },
+      { key: 'strat', label: 'Стратегии', tab: 'games', sort: 'popular', cat: 51 },
+      { key: 'act', label: 'Экшен', tab: 'games', sort: 'popular', cat: 30 },
+      { key: 'rpg', label: 'Ролевые RPG', tab: 'games', sort: 'popular', cat: 24 },
+      { key: 'race', label: 'Гонки', tab: 'games', sort: 'popular', cat: 42 },
+      { key: 'sim', label: 'Симуляторы', tab: 'games', sort: 'popular', cat: 12 },
+      { key: 'apps', label: 'Лучшие программы', tab: 'apps', sort: 'popular', cat: 0 }
+    ];
     let installedState = { bySlug: {}, byNormLabel: {}, installed: [], count: 0 };
     let rootAuto = true;
     let rootAvailable = false;
@@ -1834,16 +1969,77 @@
       window.VaultBridge.loadDetail(slug, cb);
     }
 
+    function renderCategoryRibbon() {
+      const box = $('catRibbon');
+      if (!box) return;
+      if (currentTab === 'library' || currentTab === 'search') {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'flex';
+
+      if (currentTab === 'home') {
+        box.innerHTML = HOME_SHORTCUTS.map((s) => {
+          const isAct = (s.tab === 'home' && currentSort === '' && currentCatId === 0);
+          return '<button class="cat-chip ' + (isAct ? 'active' : '') + '" data-sc="' + s.key + '" type="button">' + escapeHtml(s.label) + '</button>';
+        }).join('');
+        box.querySelectorAll('[data-sc]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sc = HOME_SHORTCUTS.find((x) => x.key === btn.dataset.sc);
+            if (!sc) return;
+            currentSort = sc.sort;
+            currentCatId = sc.cat;
+            currentModType = 0;
+            loadTabData(sc.tab, 1);
+          });
+        });
+        return;
+      }
+
+      if (currentTab === 'mods') {
+        box.innerHTML = MOD_TYPES.map((m) =>
+          '<button class="cat-chip ' + (currentModType === m.id ? 'active' : '') + '" data-modtype="' + m.id + '" type="button">' + escapeHtml(m.label) + '</button>'
+        ).join('');
+        box.querySelectorAll('[data-modtype]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            currentModType = Number(btn.dataset.modtype);
+            loadTabData('mods', 1);
+          });
+        });
+        return;
+      }
+
+      const list = currentTab === 'apps' ? APP_CATS : GAME_CATS;
+      box.innerHTML = list.map((c) =>
+        '<button class="cat-chip ' + (currentCatId === c.id ? 'active' : '') + '" data-catid="' + c.id + '" type="button">' + escapeHtml(c.label) + '</button>'
+      ).join('');
+      box.querySelectorAll('[data-catid]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentCatId = Number(btn.dataset.catid);
+          loadTabData(currentTab, 1);
+        });
+      });
+    }
+
+    function syncSortPillsUI() {
+      document.querySelectorAll('#sortPills .s-pill').forEach((p) => {
+        p.classList.toggle('active', p.dataset.sort === currentSort);
+      });
+    }
+
     function loadTabData(tab, page) {
       currentTab = tab;
       currentPage = page || 1;
       document.querySelectorAll('#navPill .nav-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
       updateNavGlider();
+      syncSortPillsUI();
+      renderCategoryRibbon();
 
-      const showHero = tab === 'home' && !currentQuery;
+      const showHero = tab === 'home' && !currentQuery && !currentSort && currentCatId === 0;
       $('heroSection').style.display = showHero ? 'flex' : 'none';
-      $('filterPills').style.display = tab === 'library' ? 'none' : 'flex';
-      $('loadMoreRow').style.display = (tab === 'games' || tab === 'apps' || tab === 'mods') ? 'flex' : 'none';
+      $('shelfControls').style.display = tab === 'library' ? 'none' : 'flex';
+      $('sortPills').style.display = (tab === 'search' || tab === 'library') ? 'none' : 'inline-flex';
+      $('loadMoreRow').style.display = (tab === 'games' || tab === 'apps' || tab === 'mods' || (tab === 'home' && currentSort)) ? 'flex' : 'none';
 
       if (tab === 'library') {
         $('shelfTitle').textContent = 'Установленные приложения планшета';
@@ -1852,15 +2048,47 @@
         return;
       }
 
+      const sortNames = { popular: 'Лучшее', new: 'Новое', commented: 'Обсуждаемое', alpha: 'По алфавиту' };
+      const catSource = tab === 'apps' ? APP_CATS : (tab === 'mods' ? MOD_TYPES : GAME_CATS);
+      const activeId = tab === 'mods' ? currentModType : currentCatId;
+      const catEntry = catSource.find((x) => x.id === activeId);
+      const catSuffix = (activeId > 0 && catEntry) ? (' · ' + catEntry.label) : '';
+      const sortSuffix = (currentSort && sortNames[currentSort]) ? (' · ' + sortNames[currentSort]) : '';
+
       const titles = {
-        home: 'Сейчас в топе Androeed',
-        games: 'Каталог игр (RU)',
-        apps: 'Полезные приложения',
-        mods: 'Каталог модов',
+        home: 'Сейчас в топе Androeed' + sortSuffix,
+        games: 'Игры' + catSuffix + sortSuffix,
+        apps: 'Приложения' + catSuffix + sortSuffix,
+        mods: 'Моды' + catSuffix + sortSuffix,
         search: 'Поиск: «' + currentQuery + '»'
       };
       $('shelfTitle').textContent = titles[tab] || 'Каталог';
-      $('shelfSub').textContent = currentPage > 1 ? ('Страница ' + currentPage) : 'Нажмите на любую игру для выбора сборки и установки';
+      $('shelfSub').textContent = currentPage > 1 ? ('Страница ' + currentPage) : 'Нажмите на любую карточку для выбора сборки и установки';
+
+      const cacheKey = [tab, currentQuery, currentSort, currentCatId, currentModType, currentPage].join('|');
+      const applyCatalogResult = (res) => {
+        if (currentPage === 1) {
+          catalogItems = res.items || [];
+          if (showHero && res.featured && res.featured.length) {
+            featuredList = res.featured.slice(0, 6);
+            renderHeroSlide(0);
+            restartHeroTimer();
+          } else if (showHero && catalogItems.length) {
+            featuredList = catalogItems.slice(0, 5);
+            renderHeroSlide(0);
+            restartHeroTimer();
+          }
+        } else {
+          const existing = new Set(catalogItems.map((x) => x.slug));
+          (res.items || []).forEach((it) => { if (!existing.has(it.slug)) catalogItems.push(it); });
+        }
+        renderCatalogGrid();
+      };
+
+      if (catalogCache[cacheKey]) {
+        applyCatalogResult(catalogCache[cacheKey]);
+        return;
+      }
 
       if (currentPage === 1) {
         $('catalogHost').innerHTML = '<div class="skeleton-box">Загрузка каталога androeed.io...</div>';
@@ -1876,27 +2104,13 @@
             $('catalogHost').innerHTML = '<div class="skeleton-box">Ошибка: ' + escapeHtml(res.error) + '</div>';
             return;
           }
-          if (currentPage === 1) {
-            catalogItems = res.items || [];
-            if (tab === 'home' && res.featured && res.featured.length) {
-              featuredList = res.featured.slice(0, 6);
-              renderHeroSlide(0);
-              restartHeroTimer();
-            } else if (tab === 'home' && catalogItems.length) {
-              featuredList = catalogItems.slice(0, 5);
-              renderHeroSlide(0);
-              restartHeroTimer();
-            }
-          } else {
-            const existing = new Set(catalogItems.map((x) => x.slug));
-            (res.items || []).forEach((it) => { if (!existing.has(it.slug)) catalogItems.push(it); });
-          }
-          renderCatalogGrid();
+          if (tab !== 'search') catalogCache[cacheKey] = res;
+          applyCatalogResult(res);
         } catch (e) {
           $('catalogHost').innerHTML = '<div class="skeleton-box">Ошибка разбора каталога.</div>';
         }
       };
-      window.VaultBridge.loadCatalog(tab, currentQuery, currentPage, cb);
+      window.VaultBridge.loadCatalogFiltered(tab, currentQuery, currentSort, currentCatId, currentModType, currentPage, cb);
     }
 
     function runSearch(q) {
@@ -2009,9 +2223,20 @@
     document.querySelectorAll('#navPill .nav-item').forEach((btn) => {
       btn.addEventListener('click', () => {
         currentQuery = '';
+        currentCatId = 0;
+        currentModType = 0;
+        if (btn.dataset.tab === 'home') currentSort = '';
+        else if (!currentSort) currentSort = 'popular';
         $('searchInput').value = '';
         $('searchClear').classList.remove('show');
         loadTabData(btn.dataset.tab, 1);
+      });
+    });
+
+    document.querySelectorAll('#sortPills .s-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentSort = btn.dataset.sort;
+        loadTabData(currentTab, 1);
       });
     });
 
